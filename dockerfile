@@ -1,13 +1,13 @@
-FROM node:24.19.0-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
 COPY package*.json ./
 RUN npm install
 COPY . .
 RUN npm run build
 
-FROM node:24.19.0-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/package*.json ./
-RUN npm ci --only=production
-CMD ["npm" , "run" , "start:prod"]
+RUN npm ci --only=production && npm cache clean --force
+CMD ["node", "dist/main"]

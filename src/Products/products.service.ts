@@ -1,47 +1,48 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { Product, ProductDocument } from './schemas/product.schema';
 
 @Injectable()
 export class ProductsService {
-  private products = [
-    { id: 1, name: 'Laptop', price: 999 },
-    { id: 2, name: 'Keyboard', price: 79 },
-    { id: 3, name: 'Monitor', price: 299 },
-    { id: 4, name: 'Mouse', price: 39 },
-    { id: 5, name: 'Headset', price: 129 },
-  ];
+  constructor(
+    @InjectModel(Product.name) private productModel: Model<ProductDocument>,
+  ) {}
 
-  findAll() {
-    const limit = Number(process.env.PRODUCT_LIMIT) || this.products.length;
+  async findAll() {
     const currency = process.env.DEFAULT_CURRENCY || 'USD';
+    const data = await this.productModel.find().exec();
 
-    return {
-      currency,
-      limit,
-      data: this.products.slice(0, limit),
-    };
+    return { currency, data };
   }
 
-  findOne(id: number) {
-    const product = this.products.find((item) => item.id === id);
-    const currency = process.env.DEFAULT_CURRENCY || 'USD';
-
-    return {
-      currency,
-      data: product ?? null,
-    };
-  }
-
-  create(body: { name: string; price: number }) {
-    const product = {
-      id: this.products.length + 1,
-      name: body.name,
-      price: body.price,
-    };
-    this.products.push(product);
+  async findOne(id: string) {
+    const product = await this.productModel.findById(id).exec();
+    if (!product) {
+      throw new NotFoundException(`Product ${id} not found`);
+    }
 
     return {
       currency: process.env.DEFAULT_CURRENCY || 'USD',
       data: product,
     };
+  }
+
+  async create(body: { name: string; price: number }) {
+    const product = await this.productModel.create(body);
+
+    return {
+      currency: process.env.DEFAULT_CURRENCY || 'USD',
+      data: product,
+    };
+  }
+
+  async remove(id: string) {
+    const product = await this.productModel.findByIdAndDelete(id).exec();
+    if (!product) {
+      throw new NotFoundException(`Product ${id} not found`);
+    }
+
+    return { message: 'Product deleted', data: product };
   }
 }
